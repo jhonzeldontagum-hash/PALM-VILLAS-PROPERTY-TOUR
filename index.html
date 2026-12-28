@@ -1,0 +1,1470 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PALM VILLAS — Interactive Property Tour</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #08090c;
+      --gold: #d4af37;
+      --amber: #f59e0b;
+      --glass: rgba(12, 14, 19, 0.72);
+      --glass-border: rgba(255, 255, 255, 0.14);
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: var(--bg);
+      color: #fff;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      overflow-x: hidden;
+    }
+    .font-serif-luxury { font-family: 'Playfair Display', Georgia, serif; }
+    .glass {
+      background: var(--glass);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--glass-border);
+    }
+    .glass-light {
+      background: rgba(255, 255, 255, 0.08);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+    }
+    .fallback-bg {
+      background: radial-gradient(circle at 30% 25%, #1e2430 0%, #0b0d12 58%, #050608 100%);
+    }
+    .view-panel {
+      transition: opacity 550ms cubic-bezier(0.22, 1, 0.36, 1), transform 550ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .view-hidden {
+      opacity: 0;
+      pointer-events: none;
+      transform: scale(1.03);
+      position: absolute;
+      inset: 0;
+    }
+    .view-active {
+      opacity: 1;
+      pointer-events: auto;
+      transform: scale(1);
+      position: relative;
+    }
+
+    /* Exterior floor hover zones */
+    .floor-zone {
+      transition: all 400ms cubic-bezier(0.22, 1, 0.36, 1);
+      border: 1px solid transparent;
+      background: rgba(212, 175, 55, 0);
+    }
+    .floor-zone:hover, .floor-zone.is-hovered {
+      border-color: rgba(245, 198, 92, 0.85);
+      background: linear-gradient(90deg, rgba(212, 175, 55, 0.16), rgba(212, 175, 55, 0.04));
+      box-shadow: 0 0 36px rgba(212, 175, 55, 0.38), inset 0 0 28px rgba(212, 175, 55, 0.15);
+    }
+
+    /* Hotspot pulsing */
+    @keyframes pulseRing {
+      0% { transform: scale(1); opacity: 0.75; }
+      70% { transform: scale(1.9); opacity: 0; }
+      100% { transform: scale(1.9); opacity: 0; }
+    }
+    .hotspot-btn {
+      transform: translate(-50%, -50%);
+      transition: transform 350ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 350ms ease;
+    }
+    .hotspot-btn::before {
+      content: '';
+      position: absolute;
+      inset: -2px;
+      border-radius: 9999px;
+      border: 1.5px solid rgba(255, 255, 255, 0.7);
+      animation: pulseRing 2.6s ease-out infinite;
+      pointer-events: none;
+    }
+    .hotspot-btn:hover {
+      transform: translate(-50%, -50%) scale(1.18);
+      z-index: 40;
+    }
+    .hotspot-preview {
+      opacity: 0;
+      transform: translate(-50%, 8px) scale(0.96);
+      pointer-events: none;
+      transition: opacity 280ms ease, transform 280ms ease;
+    }
+    .hotspot-wrapper:hover .hotspot-preview,
+    .hotspot-wrapper:focus-within .hotspot-preview {
+      opacity: 1;
+      transform: translate(-50%, 0) scale(1);
+    }
+
+    /* 360 Panorama Viewport */
+    #panoViewport {
+      background-repeat: repeat-x;
+      background-size: auto 100%;
+      cursor: grab;
+      touch-action: pan-y;
+    }
+    #panoViewport:active { cursor: grabbing; }
+
+    /* Custom range slider */
+    input[type="range"].time-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      background: rgba(255, 255, 255, 0.18);
+      height: 4px;
+      border-radius: 9999px;
+      outline: none;
+    }
+    input[type="range"].time-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      background: #fff;
+      box-shadow: 0 0 12px rgba(245, 198, 92, 0.9);
+      cursor: pointer;
+    }
+    input[type="range"].time-slider::-moz-range-thumb {
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      background: #fff;
+      border: none;
+      box-shadow: 0 0 12px rgba(245, 198, 92, 0.9);
+      cursor: pointer;
+    }
+
+    /* Subtle scrollbars */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.35); }
+  </style>
+</head>
+<body class="bg-[#08090c] text-white antialiased selection:bg-amber-400/30">
+
+  <!-- GLOBAL TOP NAVIGATION BAR -->
+  <header id="topHeader" class="fixed top-0 left-0 right-0 z-50 px-3 sm:px-6 pt-3 sm:pt-5 pointer-events-none">
+    <div class="max-w-[1600px] mx-auto flex items-center justify-between gap-2 pointer-events-auto">
+      <!-- Top-left: Property & Unit -->
+      <button id="brandHomeBtn" class="text-left group focus:outline-none min-w-0 shrink">
+        <div id="headerPropertyName" class="font-serif-luxury text-sm sm:text-lg tracking-[0.16em] uppercase text-white leading-tight truncate">PALM VILLAS</div>
+        <div id="headerUnitName" class="text-[9px] sm:text-[11px] tracking-[0.2em] uppercase text-white/65 truncate">VILLA 06 · BEACHFRONT</div>
+      </button>
+
+      <!-- Top-center: Pill Navigation (Desktop) -->
+      <nav aria-label="View navigation" class="hidden md:flex items-center gap-1 p-1 rounded-full glass shadow-2xl">
+        <button data-nav="villas" class="nav-pill px-4 py-1.5 rounded-full text-[11px] font-medium tracking-[0.14em] uppercase transition-all duration-300">VILLAS</button>
+        <button data-nav="ground" class="nav-pill px-4 py-1.5 rounded-full text-[11px] font-medium tracking-[0.14em] uppercase transition-all duration-300">GROUND</button>
+        <button data-nav="first" class="nav-pill px-4 py-1.5 rounded-full text-[11px] font-medium tracking-[0.14em] uppercase transition-all duration-300">FIRST</button>
+        <button data-nav="arrival" class="nav-pill px-4 py-1.5 rounded-full text-[11px] font-medium tracking-[0.14em] uppercase transition-all duration-300">ARRIVAL</button>
+      </nav>
+
+      <!-- Top-right: Utility buttons + Book a Viewing -->
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <button id="autoTourBtn" title="Guided Auto Tour" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-full glass text-[11px] tracking-wider uppercase text-white/85 hover:text-white hover:border-amber-300/50 transition">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+          <span class="hidden lg:inline">Tour</span>
+        </button>
+        <button id="unitToggleBtn" title="Toggle sqm / sqft" class="hidden sm:inline-flex items-center px-2.5 py-2 rounded-full glass text-[10px] font-medium tracking-wider uppercase text-white/85 hover:text-white transition">SQM</button>
+        <button id="shareBtn" title="Copy share link" class="p-2 rounded-full glass text-white/85 hover:text-white transition">
+          <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98"/></svg>
+        </button>
+        <button id="fullscreenBtn" title="Fullscreen" class="hidden sm:inline-flex p-2 rounded-full glass text-white/85 hover:text-white transition">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+        </button>
+        <button id="editModeBtn" title="Agent Edit Mode" class="inline-flex items-center gap-1 px-2.5 sm:px-3 py-2 rounded-full glass text-[10px] tracking-wider uppercase text-white/80 hover:text-amber-300 transition">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+          <span class="hidden lg:inline">Edit</span>
+        </button>
+        <button id="bookViewingTopBtn" class="px-3.5 sm:px-5 py-2 rounded-full bg-white text-black text-[10px] sm:text-[11px] font-semibold tracking-[0.14em] uppercase hover:bg-amber-200 transition shadow-lg whitespace-nowrap">
+          Book a Viewing
+        </button>
+      </div>
+    </div>
+
+    <!-- Mobile compact nav bar -->
+    <div class="flex md:hidden justify-center mt-2.5 pointer-events-auto">
+      <nav aria-label="Mobile view navigation" class="flex items-center gap-0.5 p-1 rounded-full glass shadow-xl max-w-full overflow-x-auto">
+        <button data-nav="villas" class="nav-pill px-3 py-1.5 rounded-full text-[10px] font-medium tracking-[0.12em] uppercase transition-all">VILLAS</button>
+        <button data-nav="ground" class="nav-pill px-3 py-1.5 rounded-full text-[10px] font-medium tracking-[0.12em] uppercase transition-all">GROUND</button>
+        <button data-nav="first" class="nav-pill px-3 py-1.5 rounded-full text-[10px] font-medium tracking-[0.12em] uppercase transition-all">FIRST</button>
+        <button data-nav="arrival" class="nav-pill px-3 py-1.5 rounded-full text-[10px] font-medium tracking-[0.12em] uppercase transition-all">ARRIVAL</button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- MAIN APPLICATION CONTAINER -->
+  <main class="relative w-full min-h-screen overflow-hidden">
+
+    <!-- 1. ARRIVAL / EXTERIOR VIEW -->
+    <section id="view-arrival" class="view-panel view-active w-full min-h-screen fallback-bg">
+      <img id="exteriorImg" src="" alt="Luxury beachfront villa at sunset" class="absolute inset-0 w-full h-full object-cover object-center transition-all duration-700" onerror="this.style.opacity='0'" />
+      <!-- Luxury dark vignette & sunset tint -->
+      <div class="absolute inset-0 bg-gradient-to-t from-[#06070a]/95 via-[#06070a]/30 to-[#06070a]/65"></div>
+      <div class="absolute inset-0 bg-gradient-to-r from-[#06070a]/65 via-transparent to-[#06070a]/45"></div>
+
+      <!-- Center instruction pill -->
+      <div class="absolute top-28 sm:top-24 left-1/2 -translate-x-1/2 z-20 pointer-events-none">
+        <div class="px-4 py-1.5 rounded-full glass text-[10px] sm:text-[11px] tracking-[0.22em] uppercase text-white/90 whitespace-nowrap shadow-xl">
+          Select a floor on the villa
+        </div>
+      </div>
+
+      <!-- Interactive Floor Zones Overlay -->
+      <div class="absolute inset-0 z-10 pointer-events-none">
+        <!-- First Floor Hover Zone -->
+        <button id="zone-first" data-goto-floor="first" aria-label="Select First Floor"
+          class="floor-zone pointer-events-auto absolute left-[10%] right-[10%] sm:left-[22%] sm:right-[22%] top-[28%] h-[21%] rounded-2xl cursor-pointer group focus:outline-none">
+          <div class="opacity-0 group-hover:opacity-100 group-focus:opacity-100 transition-opacity duration-300 absolute -top-2 sm:top-1/2 sm:-translate-y-1/2 left-1/2 sm:left-auto sm:-right-6 sm:translate-x-full -translate-x-1/2 -translate-y-full sm:translate-y-[-50%] w-60 p-2.5 rounded-2xl glass shadow-2xl text-left flex items-center gap-3">
+            <img id="previewFirstImg" src="" alt="First Floor" class="w-14 h-14 rounded-xl object-cover shrink-0 fallback-bg" loading="lazy" onerror="this.style.opacity='0.2'" />
+            <div class="min-w-0">
+              <div class="text-[10px] tracking-[0.18em] uppercase text-amber-300">First Floor</div>
+              <div class="text-sm font-medium text-white truncate">Private Suites</div>
+              <div class="text-[11px] text-white/65 truncate">Master suite & guest rooms</div>
+            </div>
+          </div>
+          <span class="absolute left-3 top-3 px-2.5 py-1 rounded-full bg-black/55 border border-white/20 text-[10px] tracking-[0.18em] uppercase text-white/85 group-hover:text-amber-300 group-hover:border-amber-300/60 transition">First Floor</span>
+        </button>
+
+        <!-- Ground Floor Hover Zone -->
+        <button id="zone-ground" data-goto-floor="ground" aria-label="Select Ground Floor"
+          class="floor-zone pointer-events-auto absolute left-[8%] right-[8%] sm:left-[18%] sm:right-[18%] top-[51%] h-[23%] rounded-2xl cursor-pointer group focus:outline-none">
+          <div class="opacity-0 group-hover:opacity-100 group-focus:opacity-100 transition-opacity duration-300 absolute -bottom-2 sm:top-1/2 sm:-translate-y-1/2 left-1/2 sm:left-auto sm:-right-6 sm:translate-x-full -translate-x-1/2 translate-y-full sm:translate-y-[-50%] w-60 p-2.5 rounded-2xl glass shadow-2xl text-left flex items-center gap-3">
+            <img id="previewGroundImg" src="" alt="Ground Floor" class="w-14 h-14 rounded-xl object-cover shrink-0 fallback-bg" loading="lazy" onerror="this.style.opacity='0.2'" />
+            <div class="min-w-0">
+              <div class="text-[10px] tracking-[0.18em] uppercase text-amber-300">Ground Floor</div>
+              <div class="text-sm font-medium text-white truncate">Living & Pool</div>
+              <div class="text-[11px] text-white/65 truncate">Living, kitchen & infinity pool</div>
+            </div>
+          </div>
+          <span class="absolute left-3 top-3 px-2.5 py-1 rounded-full bg-black/55 border border-white/20 text-[10px] tracking-[0.18em] uppercase text-white/85 group-hover:text-amber-300 group-hover:border-amber-300/60 transition">Ground Floor</span>
+        </button>
+      </div>
+
+      <!-- Bottom Arrival Bar -->
+      <div class="absolute bottom-0 left-0 right-0 z-20 p-4 sm:p-8">
+        <div class="max-w-[1600px] mx-auto flex flex-col lg:flex-row lg:items-end justify-between gap-5">
+          <!-- Bottom-left title -->
+          <div>
+            <div class="text-[10px] tracking-[0.26em] uppercase text-amber-300/90 mb-1.5">ARRIVAL</div>
+            <h1 id="arrivalHeadline" class="font-serif-luxury text-3xl sm:text-5xl font-normal tracking-tight text-white">Explore Villa 06</h1>
+            <p id="arrivalLocation" class="text-sm text-white/70 mt-1">Palm Jumeirah, Dubai · <span id="arrivalPrice" class="text-white/90">Price on Request</span></p>
+          </div>
+
+          <!-- Bottom 3 quick room cards -->
+          <div id="arrivalQuickCards" class="grid grid-cols-3 gap-2.5 sm:gap-3.5 w-full lg:w-auto lg:min-w-[540px]"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. FLOOR PLAN VIEW (GROUND & FIRST) -->
+    <section id="view-floorplan" class="view-panel view-hidden w-full min-h-screen fallback-bg flex flex-col justify-center items-center px-3 sm:px-6 pt-24 pb-28 sm:pb-24">
+      <!-- Ambient Backdrop -->
+      <div class="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(212,175,55,0.08)_0%,rgba(8,9,12,0.92)_68%)] pointer-events-none"></div>
+
+      <!-- Floor Heading Top-Left inside Floorplan -->
+      <div class="relative z-20 w-full max-w-[1440px] flex items-end justify-between mb-3 px-1">
+        <div>
+          <div id="floorSubtitle" class="text-[10px] tracking-[0.24em] uppercase text-amber-300">Floor Plan</div>
+          <h2 id="floorTitle" class="font-serif-luxury text-2xl sm:text-4xl text-white">Ground Floor</h2>
+        </div>
+        <div id="editBannerBadge" class="hidden px-3 py-1 rounded-full bg-amber-400/20 border border-amber-300/60 text-amber-200 text-[10px] tracking-[0.16em] uppercase">
+          Edit Mode · Drag hotspots to reposition
+        </div>
+      </div>
+
+      <!-- Main Floor Plan Interactive Stage -->
+      <div class="relative z-10 w-full max-w-[1440px] grid grid-cols-1 lg:grid-cols-[1fr_300px] gap-4 items-center">
+        <!-- Plan Canvas with Hotspots & Lighting Overlay -->
+        <div id="floorplanStage" class="relative w-full aspect-[16/10] sm:aspect-[16/9] max-h-[68vh] rounded-3xl overflow-hidden border border-white/15 shadow-[0_30px_90px_rgba(0,0,0,0.75)] fallback-bg">
+          <img id="floorplanImg" src="" alt="Top-down furnished floor plan" class="w-full h-full object-cover transition-all duration-300" onerror="this.style.opacity='0.15'" />
+
+          <!-- Subtle decorative landscape framing -->
+          <div class="absolute inset-y-0 left-0 w-10 sm:w-16 bg-gradient-to-r from-[#0a1610]/70 to-transparent pointer-events-none"></div>
+          <div class="absolute inset-y-0 right-0 w-10 sm:w-16 bg-gradient-to-l from-[#0a1610]/70 to-transparent pointer-events-none"></div>
+          <!-- Pool water shimmer indicator for Ground Floor -->
+          <div id="groundPoolLabel" class="hidden absolute bottom-3 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-cyan-950/70 border border-cyan-300/35 text-[10px] tracking-[0.2em] uppercase text-cyan-200/90 pointer-events-none">
+            Infinity Pool & Private Beach Terrace
+          </div>
+
+          <!-- Day-to-Night Lighting Overlays -->
+          <div id="lightingWarmOverlay" class="absolute inset-0 pointer-events-none transition-opacity duration-200" style="background: linear-gradient(135deg, rgba(255,140,42,0.42), rgba(212,110,20,0.22)); opacity: 0.28;"></div>
+          <div id="lightingNightOverlay" class="absolute inset-0 pointer-events-none transition-opacity duration-200" style="background: linear-gradient(180deg, rgba(10,22,52,0.68), rgba(6,12,30,0.58)); opacity: 0.25;"></div>
+          <div id="lightingGlowOverlay" class="absolute inset-0 pointer-events-none transition-opacity duration-200" style="background: radial-gradient(circle at 50% 55%, rgba(255,204,112,0.26) 0%, transparent 55%), radial-gradient(circle at 48% 88%, rgba(56,189,248,0.28) 0%, transparent 32%); opacity: 0.5;"></div>
+
+          <!-- Dynamic Hotspots Container -->
+          <div id="hotspotsLayer" class="absolute inset-0 z-20"></div>
+        </div>
+
+        <!-- Right Side: Choose a Floor & Room List Panel -->
+        <aside class="glass rounded-3xl p-4 flex flex-col max-h-[68vh] shadow-2xl">
+          <button id="floorDropdownToggle" class="w-full flex items-center justify-between px-3 py-2.5 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 transition text-left">
+            <div>
+              <div class="text-[9px] tracking-[0.2em] uppercase text-white/55">Navigate Rooms</div>
+              <div class="text-xs font-medium tracking-wider uppercase text-white">Choose a floor</div>
+            </div>
+            <svg id="floorDropdownChevron" class="w-4 h-4 text-white/70 transition-transform duration-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
+
+          <div id="floorRoomsPanel" class="mt-3 overflow-y-auto pr-1 space-y-4">
+            <!-- Populated dynamically from CONFIG -->
+          </div>
+
+          <div id="editModeControls" class="hidden mt-3 pt-3 border-t border-white/10 space-y-2">
+            <button id="addRoomBtn" class="w-full py-2 rounded-xl bg-amber-400/20 border border-amber-300/50 text-amber-200 text-xs font-medium hover:bg-amber-400/30 transition">+ Add New Room</button>
+            <div class="grid grid-cols-2 gap-2">
+              <button id="exportConfigBtn" class="py-1.5 rounded-xl glass-light text-[10px] uppercase tracking-wider hover:bg-white/15 transition">Export JSON</button>
+              <label class="py-1.5 rounded-xl glass-light text-[10px] uppercase tracking-wider text-center hover:bg-white/15 transition cursor-pointer">
+                Import JSON
+                <input id="importConfigInput" type="file" accept=".json" class="hidden" />
+              </label>
+            </div>
+            <button id="openLeadsBtn" class="w-full py-1.5 rounded-xl glass-light text-[10px] uppercase tracking-wider text-amber-200 hover:bg-white/15 transition">
+              View Saved Leads (<span id="leadsCount">0</span>)
+            </button>
+          </div>
+        </aside>
+      </div>
+
+      <!-- Day-to-Night Time Slider (Bottom-Center) -->
+      <div class="fixed bottom-4 left-1/2 -translate-x-1/2 z-30 w-[92%] max-w-md glass rounded-full px-4 sm:px-5 py-2.5 shadow-2xl flex items-center gap-3">
+        <!-- Sun icon -->
+        <svg class="w-4 h-4 text-amber-300 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+        <input id="timeSlider" type="range" min="420" max="1200" step="5" value="1125" aria-label="Time of day lighting slider" class="time-slider w-full" />
+        <!-- Moon icon -->
+        <svg class="w-4 h-4 text-sky-300 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        <span id="timeLabel" class="text-[11px] font-medium tabular-nums text-white/90 w-[62px] text-right shrink-0">6:45 PM</span>
+      </div>
+    </section>
+
+    <!-- 3. VILLAS COLLECTION VIEW -->
+    <section id="view-villas" class="view-panel view-hidden w-full min-h-screen fallback-bg px-4 sm:px-8 pt-28 pb-16">
+      <div class="max-w-[1440px] mx-auto">
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
+          <div>
+            <div class="text-[10px] tracking-[0.26em] uppercase text-amber-300 mb-1">Private Collection</div>
+            <h2 class="font-serif-luxury text-3xl sm:text-5xl text-white">Available Residences</h2>
+            <p class="text-sm text-white/65 mt-1">Select any available villa to load its interactive floor plan and 360° tour.</p>
+          </div>
+        </div>
+        <div id="villasGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 360 ROOM VIEW MODAL -->
+  <div id="roomModal" class="fixed inset-0 z-50 hidden items-center justify-center p-2 sm:p-6 bg-black/75 backdrop-blur-xl transition-opacity duration-300">
+    <div id="roomModalCard" class="relative w-full max-w-[1360px] h-[88vh] sm:h-[85vh] rounded-3xl overflow-hidden border border-white/20 shadow-[0_35px_120px_rgba(0,0,0,0.85)] fallback-bg flex flex-col">
+      <!-- Draggable 360 Panorama Surface -->
+      <div id="panoViewport" class="relative flex-1 w-full h-full select-none fallback-bg">
+        <!-- Subtle top & bottom readability gradients -->
+        <div class="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-black/70 to-transparent pointer-events-none"></div>
+        <div class="absolute inset-x-0 bottom-0 h-44 bg-gradient-to-t from-black/90 via-black/45 to-transparent pointer-events-none"></div>
+
+        <!-- Top-left: Compass & 360 LIVE VIEW -->
+        <div class="absolute top-4 left-4 sm:top-6 sm:left-6 z-20 flex items-center gap-3 px-3.5 py-2 rounded-full glass">
+          <div class="relative w-9 h-9 rounded-full border border-white/30 flex items-center justify-center">
+            <div id="compassNeedle" class="w-0.5 h-3.5 bg-amber-300 rounded-full origin-bottom -translate-y-1.5 transition-transform duration-75"></div>
+            <span id="compassDegrees" class="absolute inset-0 flex items-center justify-center text-[8px] font-semibold tabular-nums text-white/90 pt-4">0°</span>
+          </div>
+          <div>
+            <div class="flex items-center gap-1.5">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+              <span class="text-[10px] tracking-[0.2em] uppercase text-white font-medium">360 · Live View</span>
+            </div>
+            <div id="compassCardinal" class="text-[10px] text-white/60 tabular-nums">Heading 0° · N</div>
+          </div>
+        </div>
+
+        <!-- Top-right: Auto-tour controls (when active) & Close X -->
+        <div class="absolute top-4 right-4 sm:top-6 sm:right-6 z-20 flex items-center gap-2">
+          <div id="autoTourHud" class="hidden items-center gap-1.5 px-3 py-1.5 rounded-full glass">
+            <span class="text-[10px] tracking-[0.16em] uppercase text-amber-300 mr-1">Auto Tour</span>
+            <button id="autoTourPauseBtn" class="px-2 py-0.5 rounded-full bg-white/10 hover:bg-white/20 text-[10px] uppercase">Pause</button>
+            <button id="autoTourStopBtn" class="px-2 py-0.5 rounded-full bg-red-500/25 hover:bg-red-500/40 text-red-200 text-[10px] uppercase">Stop</button>
+          </div>
+          <button id="closeRoomModalBtn" aria-label="Close 360 room view" class="w-10 h-10 rounded-full glass flex items-center justify-center text-white/90 hover:bg-white hover:text-black transition">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+
+        <!-- Fading drag hint -->
+        <div id="dragHint" class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-10 pointer-events-none transition-opacity duration-700">
+          <div class="px-5 py-2.5 rounded-full glass flex items-center gap-2.5 text-xs tracking-[0.18em] uppercase text-white/90">
+            <svg class="w-4 h-4 text-amber-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8l4 4-4 4M6 8l-4 4 4 4M2 12h20"/></svg>
+            Drag to explore
+          </div>
+        </div>
+
+        <!-- Prev / Next Room Arrows -->
+        <button id="prevRoomBtn" aria-label="Previous room" class="absolute left-3 sm:left-5 top-1/2 -translate-y-1/2 z-20 w-10 h-10 sm:w-12 sm:h-12 rounded-full glass flex items-center justify-center text-white/90 hover:bg-white hover:text-black transition">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
+        </button>
+        <button id="nextRoomBtn" aria-label="Next room" class="absolute right-3 sm:right-5 top-1/2 -translate-y-1/2 z-20 w-10 h-10 sm:w-12 sm:h-12 rounded-full glass flex items-center justify-center text-white/90 hover:bg-white hover:text-black transition">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
+
+        <!-- Bottom Info Bar -->
+        <div class="absolute bottom-0 inset-x-0 z-20 p-4 sm:p-7 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div class="max-w-xl">
+            <div id="modalRoomBreadcrumb" class="text-[10px] tracking-[0.24em] uppercase text-amber-300 mb-1">VILLA 06 · GROUND FLOOR · ROOM 01</div>
+            <h3 id="modalRoomName" class="font-serif-luxury text-2xl sm:text-4xl text-white leading-tight">Living Room</h3>
+            <p id="modalRoomDesc" class="text-xs sm:text-sm text-white/75 mt-1">Double height, Sea view</p>
+            <div class="inline-flex items-center gap-2 mt-2 text-[11px] text-white/80">
+              <span id="modalRoomArea" class="px-2.5 py-0.5 rounded-full bg-white/10 border border-white/15">120 sqm</span>
+              <span id="modalRoomUnitHint" class="text-white/50">Click top SQM/SQFT toggle to convert</span>
+            </div>
+          </div>
+          <div class="flex items-center gap-2.5 shrink-0">
+            <button id="modalEditRoomBtn" class="hidden px-4 py-2.5 rounded-full glass text-xs font-medium tracking-wider uppercase text-amber-200 hover:bg-amber-400/20 transition">Edit Room</button>
+            <button id="modalBookViewingBtn" class="px-5 py-3 rounded-full bg-white text-black text-xs font-semibold tracking-[0.14em] uppercase hover:bg-amber-200 transition shadow-xl">Book a Viewing</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- BOOK A VIEWING MODAL -->
+  <div id="bookingModal" class="fixed inset-0 z-[60] hidden items-center justify-center p-0 sm:p-6 bg-black/80 backdrop-blur-xl">
+    <div class="relative w-full h-full sm:h-auto sm:max-h-[92vh] sm:max-w-2xl overflow-y-auto glass rounded-none sm:rounded-3xl p-6 sm:p-8 shadow-2xl">
+      <button id="closeBookingBtn" aria-label="Close booking modal" class="absolute top-5 right-5 w-9 h-9 rounded-full bg-white/10 hover:bg-white hover:text-black flex items-center justify-center transition">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+
+      <div id="bookingFormState">
+        <div class="text-[10px] tracking-[0.24em] uppercase text-amber-300">Private Viewing</div>
+        <h3 class="font-serif-luxury text-2xl sm:text-3xl text-white mt-1">Schedule Your Visit</h3>
+        <p id="bookingContextText" class="text-xs text-white/65 mt-1">Palm Villas · Villa 06 · Beachfront</p>
+
+        <form id="bookingForm" class="mt-5 space-y-3.5" novalidate>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label class="block text-[10px] uppercase tracking-wider text-white/65 mb-1">Full Name *</label>
+              <input id="leadName" required type="text" placeholder="e.g. Tariq Al Mansoor" class="w-full px-3.5 py-2.5 rounded-xl bg-white/5 border border-white/15 text-sm text-white placeholder-white/30 focus:outline-none focus:border-amber-300/70" />
+            </div>
+            <div>
+              <label class="block text-[10px] uppercase tracking-wider text-white/65 mb-1">Mobile Number *</label>
+              <input id="leadPhone" required type="tel" placeholder="+971 50 000 0000" class="w-full px-3.5 py-2.5 rounded-xl bg-white/5 border border-white/15 text-sm text-white placeholder-white/30 focus:outline-none focus:border-amber-300/70" />
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label class="block text-[10px] uppercase tracking-wider text-white/65 mb-1">Email Address *</label>
+              <input id="leadEmail" required type="email" placeholder="name@domain.com" class="w-full px-3.5 py-2.5 rounded-xl bg-white/5 border border-white/15 text-sm text-white placeholder-white/30 focus:outline-none focus:border-amber-300/70" />
+            </div>
+            <div>
+              <label class="block text-[10px] uppercase tracking-wider text-white/65 mb-1">Interested Room / Area</label>
+              <input id="leadRoom" type="text" readonly class="w-full px-3.5 py-2.5 rounded-xl bg-white/10 border border-white/15 text-sm text-amber-200 focus:outline-none" />
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label class="block text-[10px] uppercase tracking-wider text-white/65 mb-1">Preferred Date</label>
+              <input id="leadDate" type="date" class="w-full px-3.5 py-2.5 rounded-xl bg-white/5 border border-white/15 text-sm text-white focus:outline-none focus:border-amber-300/70" />
+            </div>
+            <div>
+              <label class="block text-[10px] uppercase tracking-wider text-white/65 mb-1">Preferred Time</label>
+              <input id="leadTime" type="time" value="17:00" class="w-full px-3.5 py-2.5 rounded-xl bg-white/5 border border-white/15 text-sm text-white focus:outline-none focus:border-amber-300/70" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-[10px] uppercase tracking-wider text-white/65 mb-1">Message</label>
+            <textarea id="leadMessage" rows="2" placeholder="I would like to arrange a private sunset viewing..." class="w-full px-3.5 py-2.5 rounded-xl bg-white/5 border border-white/15 text-sm text-white placeholder-white/30 focus:outline-none focus:border-amber-300/70"></textarea>
+          </div>
+
+          <!-- Mini Mortgage / Payment Estimator -->
+          <div class="p-4 rounded-2xl bg-white/5 border border-white/10">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-[10px] uppercase tracking-[0.18em] text-amber-300">Payment Estimator (AED)</span>
+              <span class="text-xs font-semibold text-white">Est. <span id="estMonthly">AED 176,800</span> / mo</span>
+            </div>
+            <div class="grid grid-cols-3 gap-2.5">
+              <div>
+                <label class="block text-[9px] uppercase text-white/55 mb-1">Price (AED)</label>
+                <input id="calcPrice" type="number" value="45000000" step="500000" class="w-full px-2.5 py-1.5 rounded-lg bg-black/40 border border-white/15 text-xs text-white" />
+              </div>
+              <div>
+                <label class="block text-[9px] uppercase text-white/55 mb-1">Down %</label>
+                <input id="calcDown" type="number" value="20" min="5" max="90" class="w-full px-2.5 py-1.5 rounded-lg bg-black/40 border border-white/15 text-xs text-white" />
+              </div>
+              <div>
+                <label class="block text-[9px] uppercase text-white/55 mb-1">Years</label>
+                <input id="calcYears" type="number" value="25" min="5" max="35" class="w-full px-2.5 py-1.5 rounded-lg bg-black/40 border border-white/15 text-xs text-white" />
+              </div>
+            </div>
+          </div>
+
+          <div id="bookingError" class="hidden text-xs text-red-300"></div>
+
+          <button type="submit" class="w-full py-3.5 rounded-full bg-white text-black text-xs font-semibold tracking-[0.16em] uppercase hover:bg-amber-200 transition shadow-xl">
+            Confirm Private Viewing Request
+          </button>
+        </form>
+      </div>
+
+      <!-- Success State -->
+      <div id="bookingSuccessState" class="hidden text-center py-6 space-y-4">
+        <div class="w-14 h-14 mx-auto rounded-full bg-emerald-500/20 border border-emerald-400/50 flex items-center justify-center text-emerald-300">
+          <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+        </div>
+        <h3 class="font-serif-luxury text-3xl text-white">Inquiry Received</h3>
+        <p class="text-sm text-white/70 max-w-md mx-auto">Your private viewing request has been saved. Send it directly to our senior advisor on WhatsApp for instant confirmation.</p>
+        <div class="flex flex-col sm:flex-row gap-3 justify-center pt-2">
+          <a id="whatsappSendLink" href="#" target="_blank" rel="noopener noreferrer" class="px-6 py-3 rounded-full bg-emerald-500 hover:bg-emerald-400 text-black text-xs font-semibold tracking-wider uppercase transition">
+            Send via WhatsApp
+          </a>
+          <button id="copyInquiryBtn" type="button" class="px-6 py-3 rounded-full glass-light hover:bg-white/15 text-white text-xs font-semibold tracking-wider uppercase transition">
+            Copy Inquiry Details
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ROOM EDITOR MODAL (Agent Edit Mode) -->
+  <div id="roomEditorModal" class="fixed inset-0 z-[65] hidden items-center justify-center p-4 bg-black/80 backdrop-blur-xl">
+    <div class="w-full max-w-lg glass rounded-3xl p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 id="editorTitle" class="font-serif-luxury text-2xl text-white">Edit Room</h3>
+        <button id="closeEditorBtn" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center">✕</button>
+      </div>
+      <div class="space-y-3 text-sm">
+        <div class="grid grid-cols-3 gap-3">
+          <div>
+            <label class="block text-[10px] uppercase text-white/60 mb-1">Number</label>
+            <input id="editRoomNumber" type="text" class="w-full px-3 py-2 rounded-xl bg-white/5 border border-white/15 text-white" />
+          </div>
+          <div class="col-span-2">
+            <label class="block text-[10px] uppercase text-white/60 mb-1">Room Name</label>
+            <input id="editRoomName" type="text" class="w-full px-3 py-2 rounded-xl bg-white/5 border border-white/15 text-white" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[10px] uppercase text-white/60 mb-1">Floor</label>
+            <select id="editRoomFloor" class="w-full px-3 py-2 rounded-xl bg-[#11131a] border border-white/15 text-white">
+              <option value="ground">Ground Floor</option>
+              <option value="first">First Floor</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[10px] uppercase text-white/60 mb-1">Area (sqm)</label>
+            <input id="editRoomArea" type="number" class="w-full px-3 py-2 rounded-xl bg-white/5 border border-white/15 text-white" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-[10px] uppercase text-white/60 mb-1">Description</label>
+          <input id="editRoomDesc" type="text" class="w-full px-3 py-2 rounded-xl bg-white/5 border border-white/15 text-white" />
+        </div>
+        <div>
+          <label class="block text-[10px] uppercase text-white/60 mb-1">Thumbnail Image URL</label>
+          <input id="editRoomImage" type="url" class="w-full px-3 py-2 rounded-xl bg-white/5 border border-white/15 text-white" />
+        </div>
+        <div>
+          <label class="block text-[10px] uppercase text-white/60 mb-1">360 Panorama Image URL</label>
+          <input id="editRoomPano" type="url" class="w-full px-3 py-2 rounded-xl bg-white/5 border border-white/15 text-white" />
+        </div>
+      </div>
+      <div class="flex items-center justify-between pt-2">
+        <button id="deleteRoomBtn" type="button" class="px-4 py-2 rounded-full bg-red-500/20 border border-red-400/40 text-red-200 text-xs uppercase tracking-wider hover:bg-red-500/35 transition">Delete</button>
+        <div class="flex gap-2">
+          <button id="cancelEditorBtn" type="button" class="px-4 py-2 rounded-full glass-light text-xs uppercase tracking-wider">Cancel</button>
+          <button id="saveRoomEditorBtn" type="button" class="px-5 py-2 rounded-full bg-white text-black text-xs font-semibold uppercase tracking-wider hover:bg-amber-200 transition">Save Room</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- LEADS VIEWER MODAL -->
+  <div id="leadsModal" class="fixed inset-0 z-[65] hidden items-center justify-center p-4 bg-black/80 backdrop-blur-xl">
+    <div class="w-full max-w-2xl max-h-[85vh] overflow-y-auto glass rounded-3xl p-6 shadow-2xl">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="font-serif-luxury text-2xl text-white">Saved Booking Leads</h3>
+        <button id="closeLeadsBtn" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center">✕</button>
+      </div>
+      <div id="leadsList" class="space-y-3"></div>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION -->
+  <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-[80] px-5 py-2.5 rounded-full glass text-xs tracking-wide text-white shadow-2xl opacity-0 pointer-events-none transition-all duration-300"></div>
+
+  <script>
+    /* =====================================================================
+     * EDITABLE PROPERTY CONFIGURATION (EDIT ONLY THIS OBJECT FOR NEW LISTINGS)
+     * ===================================================================== */
+    let CONFIG = {
+      propertyName: "PALM VILLAS",
+      unitName: "VILLA 06 - BEACHFRONT",
+      location: "Palm Jumeirah, Dubai",
+      price: "Price on Request",
+      agentName: "Elena Vance · Senior Private Client Advisor",
+      agentPhone: "+971 50 123 4567",
+      whatsappNumber: "971501234567",
+      messengerLink: "https://m.me/palmvillasdubai",
+      exteriorImage: "https://images.unsplash.com/photo-1613490493576-7fde63acd811?auto=format&fit=crop&w=2000&q=85",
+      floors: [
+        {
+          id: "ground",
+          name: "Ground Floor",
+          subtitle: "Living, Kitchen & Infinity Pool",
+          planImage: "https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=1800&q=80"
+        },
+        {
+          id: "first",
+          name: "First Floor",
+          subtitle: "Private Suites & Master Sanctuary",
+          planImage: "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=1800&q=80"
+        }
+      ],
+      villas: [
+        { id: "v01", unitName: "VILLA 01 - BEACHFRONT", beds: 5, baths: 6, areaSqm: 780, price: "AED 38,500,000", status: "Sold", image: "https://images.unsplash.com/photo-1512917774080-9991f1c4c750?auto=format&fit=crop&w=1000&q=80" },
+        { id: "v02", unitName: "VILLA 02 - BEACHFRONT", beds: 5, baths: 6, areaSqm: 810, price: "AED 41,000,000", status: "Reserved", image: "https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?auto=format&fit=crop&w=1000&q=80" },
+        { id: "v03", unitName: "VILLA 03 - BEACHFRONT", beds: 6, baths: 7, areaSqm: 860, price: "AED 44,500,000", status: "Available", image: "https://images.unsplash.com/photo-1600585154526-990dced4db0d?auto=format&fit=crop&w=1000&q=80" },
+        { id: "v04", unitName: "VILLA 04 - BEACHFRONT", beds: 6, baths: 7, areaSqm: 890, price: "AED 46,000,000", status: "Reserved", image: "https://images.unsplash.com/photo-1600607687920-4e2a09cf159d?auto=format&fit=crop&w=1000&q=80" },
+        { id: "v05", unitName: "VILLA 05 - BEACHFRONT", beds: 6, baths: 8, areaSqm: 920, price: "AED 49,500,000", status: "Available", image: "https://images.unsplash.com/photo-1613977257363-707ba9348227?auto=format&fit=crop&w=1000&q=80" },
+        { id: "v06", unitName: "VILLA 06 - BEACHFRONT", beds: 6, baths: 8, areaSqm: 980, price: "Price on Request", status: "Available", image: "https://images.unsplash.com/photo-1613490493576-7fde63acd811?auto=format&fit=crop&w=1000&q=80" }
+      ],
+      rooms: [
+        // GROUND FLOOR
+        { id: "r01", number: "01", name: "Living Room", floor: "ground", description: "Double height, Sea view", areaSqm: 120, image: "https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=900&q=80", panoramaImage: "https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=2400&q=85", hotspotX: 34, hotspotY: 56 },
+        { id: "r03", number: "03", name: "Infinity Pool", floor: "ground", description: "Private beach, Gulf view", areaSqm: 145, image: "https://images.unsplash.com/photo-1575429198097-0414ec08e8cd?auto=format&fit=crop&w=900&q=80", panoramaImage: "https://images.unsplash.com/photo-1575429198097-0414ec08e8cd?auto=format&fit=crop&w=2400&q=85", hotspotX: 50, hotspotY: 82 },
+        { id: "r04", number: "04", name: "Garage", floor: "ground", description: "Two-car gallery with ambient lighting", areaSqm: 64, image: "https://images.unsplash.com/photo-1563720223185-11003d516935?auto=format&fit=crop&w=900&q=80", panoramaImage: "https://images.unsplash.com/photo-1563720223185-11003d516935?auto=format&fit=crop&w=2400&q=85", hotspotX: 18, hotspotY: 28 },
+        { id: "r05", number: "05", name: "Entrance Hall", floor: "ground", description: "Triple-height marble foyer", areaSqm: 42, image: "https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=900&q=80", panoramaImage: "https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=2400&q=85", hotspotX: 48, hotspotY: 26 },
+        { id: "r06", number: "06", name: "Staircase", floor: "ground", description: "Sculptural cantilevered oak & glass", areaSqm: 28, image: "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=900&q=80", panoramaImage: "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=2400&q=85", hotspotX: 52, hotspotY: 40 },
+        { id: "r07", number: "07", name: "Powder Room", floor: "ground", description: "Onyx vanity & brushed brass", areaSqm: 14, image: "https://images.unsplash.com/photo-1600566752355-35792bedcfea?auto=format&fit=crop&w=900&q=80", panoramaImage: "https://images.unsplash.com/photo-1600566752355-35792bedcfea?auto=format&fit=crop&w=2400&q=85", hotspotX: 65, hotspotY: 26 },
+        { id: "r08", number: "08", name: "Kitchen", floor: "ground", description: "Chef's island & Gaggenau suite", areaSqm: 58, image: "https://images.unsplash.com/photo-1556911220-bff31c812dba?auto=format&fit=crop&w=900&q=80", panoramaImage: "https://images.unsplash.com/photo-1556911220-bff31c812dba?auto=format&fit=crop&w=2400&q=85", hotspotX: 78, hotspotY: 36 },
+        { id: "r09", number: "09", name: "Dining Room", floor: "ground", description: "Twelve-seat beachfront salon", areaSqm: 52, image: "https://images.unsplash.com/photo-1617806118233-18e1de247200?auto=format&fit=crop&w=900&q=80", panoramaImage: "https://images.unsplash.com/photo-1617806118233-18e1de247200?auto=format&fit=crop&w=2400&q=85", hotspotX: 72, hotspotY: 58 },
+        { id: "r10", number: "10", name: "Piano Lounge", floor: "ground", description: "Intimate acoustic evening parlor", areaSqm: 44, image: "https://images.unsplash.com/photo-1600566753190-17f0baa2a6c3?auto=format&fit=crop&w=900&q=80", panoramaImage: "https://images.unsplash.com/photo-1600566753190-17f0baa2a6c3?auto=format&fit=crop&w=2400&q=85", hotspotX: 22, hotspotY: 62 },
+        { id: "r11", number: "11", name: "Sun Deck", floor: "ground", description: "Teak loungers & shaded pergola", areaSqm: 75, image: "https://images.unsplash.com/photo-1582268611958-ebfd161ef9cf?auto=format&fit=crop&w=900&q=80", panoramaImage: "https://images.unsplash.com/photo-1582268611958-ebfd161ef9cf?auto=format&fit=crop&w=2400&q=85", hotspotX: 75, hotspotY: 78 },
+        // FIRST FLOOR
+        { id: "r02", number: "02", name: "Master Bedroom", floor: "first", description: "Walk-in wardrobe, Spa bath", areaSqm: 96, image: "https://images.unsplash.com/photo-1616594039964-ae9021a400a0?auto=format&fit=crop&w=900&q=80", panoramaImage: "https://images.unsplash.com/photo-1616594039964-ae9021a400a0?auto=format&fit=crop&w=2400&q=85", hotspotX: 34, hotspotY: 58 },
+        { id: "r12", number: "12", name: "Guest Suite I", floor: "first", description: "Private terrace & king bed", areaSqm: 46, image: "https://images.unsplash.com/photo-1618773928121-c32242e63f39?auto=format&fit=crop&w=900&q=80", panoramaImage: "https://images.unsplash.com/photo-1618773928121-c32242e63f39?auto=format&fit=crop&w=2400&q=85", hotspotX: 74, hotspotY: 32 },
+        { id: "r13", number: "13", name: "Guest Bath I", floor: "first", description: "Rain shower & travertine stone", areaSqm: 18, image: "https://images.unsplash.com/photo-1584622650111-993a426fbf0a?auto=format&fit=crop&w=900&q=80", panoramaImage: "https://images.unsplash.com/photo-1584622650111-993a426fbf0a?auto=format&fit=crop&w=2400&q=85", hotspotX: 84, hotspotY: 22 },
+        { id: "r14", number: "14", name: "Guest Suite II", floor: "first", description: "Panoramic sea-facing suite", areaSqm: 48, image: "https://images.unsplash.com/photo-1595526114035-0d45ed16cfbf?auto=format&fit=crop&w=900&q=80", panoramaImage: "https://images.unsplash.com/photo-1595526114035-0d45ed16cfbf?auto=format&fit=crop&w=2400&q=85", hotspotX: 72, hotspotY: 66 },
+        { id: "r15", number: "15", name: "Guest Bath II", floor: "first", description: "Dual vanity & soaking tub", areaSqm: 20, image: "https://images.unsplash.com/photo-1600566752355-35792bedcfea?auto=format&fit=crop&w=900&q=80", panoramaImage: "https://images.unsplash.com/photo-1600566752355-35792bedcfea?auto=format&fit=crop&w=2400&q=85", hotspotX: 85, hotspotY: 74 },
+        { id: "r16", number: "16", name: "Master Bathroom", floor: "first", description: "Freestanding tub & Gulf vista", areaSqm: 38, image: "https://images.unsplash.com/photo-1552321554-5fefe8c9ef14?auto=format&fit=crop&w=900&q=80", panoramaImage: "https://images.unsplash.com/photo-1552321554-5fefe8c9ef14?auto=format&fit=crop&w=2400&q=85", hotspotX: 20, hotspotY: 72 },
+        { id: "r18", number: "18", name: "Walk-in Wardrobe", floor: "first", description: "Bespoke illuminated dressing room", areaSqm: 32, image: "https://images.unsplash.com/photo-1558997519-83ea9252edf8?auto=format&fit=crop&w=900&q=80", panoramaImage: "https://images.unsplash.com/photo-1558997519-83ea9252edf8?auto=format&fit=crop&w=2400&q=85", hotspotX: 22, hotspotY: 36 },
+        { id: "r19", number: "19", name: "Landing", floor: "first", description: "Gallery mezzanine overlooking hall", areaSqm: 34, image: "https://images.unsplash.com/photo-1600607687920-4e2a09cf159d?auto=format&fit=crop&w=900&q=80", panoramaImage: "https://images.unsplash.com/photo-1600607687920-4e2a09cf159d?auto=format&fit=crop&w=2400&q=85", hotspotX: 50, hotspotY: 42 },
+        { id: "r20", number: "20", name: "Private WC", floor: "first", description: "Enclosed marble water closet", areaSqm: 8, image: "https://images.unsplash.com/photo-1584622650111-993a426fbf0a?auto=format&fit=crop&w=900&q=80", panoramaImage: "https://images.unsplash.com/photo-1584622650111-993a426fbf0a?auto=format&fit=crop&w=2400&q=85", hotspotX: 38, hotspotY: 26 }
+      ]
+    };
+
+    /* =====================================================================
+     * SINGLE APPLICATION STATE
+     * ===================================================================== */
+    const state = {
+      currentView: 'arrival', // 'arrival' | 'floorplan' | 'villas'
+      currentFloor: 'ground', // 'ground' | 'first'
+      currentRoom: null,      // room object
+      timeOfDay: 1125,        // minutes from midnight (default 6:45 PM = 1125)
+      isEditMode: false,
+      areaUnit: 'sqm',        // 'sqm' | 'sqft'
+      floorDropdownOpen: true,
+      autoTourActive: false,
+      autoTourPaused: false,
+      autoTourIndex: 0
+    };
+
+    // Panorama drag & inertia state
+    const pano = {
+      posX: 0,
+      velX: 0,
+      dragging: false,
+      lastX: 0,
+      rafId: null,
+      hintDismissed: false
+    };
+
+    let autoTourTimer = null;
+    let editingRoomId = null;
+
+    // Safe localStorage helpers
+    const storage = {
+      get(key, fallback) {
+        try {
+          const val = localStorage.getItem(key);
+          return val ? JSON.parse(val) : fallback;
+        } catch { return fallback; }
+      },
+      set(key, value) {
+        try { localStorage.setItem(key, JSON.stringify(value)); } catch {}
+      }
+    };
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      toast.textContent = msg;
+      toast.style.opacity = '1';
+      toast.style.transform = 'translate(-50%, 0)';
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translate(-50%, -8px)';
+      }, 2600);
+    }
+
+    function formatArea(sqm) {
+      if (state.areaUnit === 'sqft') {
+        return `${Math.round(sqm * 10.7639).toLocaleString()} sqft`;
+      }
+      return `${sqm} sqm`;
+    }
+
+    /* =====================================================================
+     * INITIALIZATION & RENDERING
+     * ===================================================================== */
+    function renderHeader() {
+      document.getElementById('headerPropertyName').textContent = CONFIG.propertyName;
+      document.getElementById('headerUnitName').textContent = CONFIG.unitName;
+      document.getElementById('arrivalHeadline').textContent = `Explore ${CONFIG.unitName.split(' - ')[0]}`;
+      document.getElementById('arrivalLocation').innerHTML = `${CONFIG.location} · <span class="text-white/90">${CONFIG.price}</span>`;
+      document.getElementById('unitToggleBtn').textContent = state.areaUnit.toUpperCase();
+
+      document.querySelectorAll('.nav-pill').forEach(btn => {
+        const nav = btn.dataset.nav;
+        const active =
+          (nav === 'arrival' && state.currentView === 'arrival') ||
+          (nav === 'villas' && state.currentView === 'villas') ||
+          ((nav === 'ground' || nav === 'first') && state.currentView === 'floorplan' && state.currentFloor === nav);
+        if (active) {
+          btn.classList.add('bg-white', 'text-black', 'shadow-md');
+          btn.classList.remove('text-white/75', 'hover:text-white');
+        } else {
+          btn.classList.remove('bg-white', 'text-black', 'shadow-md');
+          btn.classList.add('text-white/75', 'hover:text-white');
+        }
+      });
+    }
+
+    function renderArrival() {
+      document.getElementById('exteriorImg').src = CONFIG.exteriorImage;
+      const groundImg = CONFIG.rooms.find(r => r.floor === 'ground')?.image || '';
+      const firstImg = CONFIG.rooms.find(r => r.floor === 'first')?.image || '';
+      document.getElementById('previewGroundImg').src = groundImg;
+      document.getElementById('previewFirstImg').src = firstImg;
+
+      const quickIds = ['r01', 'r02', 'r03'];
+      const quickRooms = quickIds.map(id => CONFIG.rooms.find(r => r.id === id)).filter(Boolean);
+      const container = document.getElementById('arrivalQuickCards');
+      container.innerHTML = quickRooms.map(r => `
+        <button data-open-room="${r.id}" class="group relative h-20 sm:h-24 rounded-2xl overflow-hidden border border-white/20 hover:border-amber-300/70 transition-all duration-300 text-left fallback-bg shadow-xl">
+          <img src="${r.image}" alt="${r.name}" loading="lazy" class="absolute inset-0 w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" onerror="this.style.opacity='0.15'" />
+          <div class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-transparent"></div>
+          <div class="absolute bottom-2 left-2.5 right-2">
+            <div class="text-[9px] tracking-[0.16em] uppercase text-amber-300">${r.number}</div>
+            <div class="text-xs sm:text-sm font-medium text-white truncate">${r.name}</div>
+          </div>
+        </button>
+      `).join('');
+    }
+
+    function renderFloorPlan() {
+      const floorObj = CONFIG.floors.find(f => f.id === state.currentFloor) || CONFIG.floors[0];
+      document.getElementById('floorTitle').textContent = floorObj.name;
+      document.getElementById('floorSubtitle').textContent = `${CONFIG.unitName.split(' - ')[0]} · ${floorObj.subtitle}`;
+      document.getElementById('floorplanImg').src = floorObj.planImage;
+      document.getElementById('groundPoolLabel').classList.toggle('hidden', state.currentFloor !== 'ground');
+
+      // Render Hotspots
+      const layer = document.getElementById('hotspotsLayer');
+      const floorRooms = CONFIG.rooms.filter(r => r.floor === state.currentFloor);
+      layer.innerHTML = floorRooms.map(r => `
+        <div class="hotspot-wrapper absolute" style="left:${r.hotspotX}%; top:${r.hotspotY}%;" data-hotspot-id="${r.id}">
+          <button data-open-room="${r.id}" aria-label="Room ${r.number}: ${r.name}"
+            class="hotspot-btn relative w-7 h-7 sm:w-8 sm:h-8 rounded-full ${state.isEditMode ? 'bg-amber-400 text-black cursor-move' : 'bg-white/95 text-black hover:bg-amber-300'} text-[10px] sm:text-xs font-bold flex items-center justify-center shadow-[0_6px_20px_rgba(0,0,0,0.6)]">
+            ${r.number}
+          </button>
+          <!-- Hover Preview Card -->
+          <div class="hotspot-preview hidden sm:flex flex-col absolute bottom-10 left-1/2 w-56 p-2 rounded-2xl glass shadow-2xl z-40">
+            <div class="h-24 rounded-xl overflow-hidden fallback-bg mb-2">
+              <img src="${r.image}" alt="${r.name}" loading="lazy" class="w-full h-full object-cover" onerror="this.style.opacity='0.15'" />
+            </div>
+            <div class="px-1">
+              <div class="text-xs font-semibold text-white truncate">${r.number} · ${r.name}</div>
+              <div class="text-[11px] text-white/65 truncate">${r.description}</div>
+              <div class="text-[9px] tracking-[0.18em] uppercase text-amber-300 mt-1.5">360 · Drag to Explore</div>
+            </div>
+          </div>
+        </div>
+      `).join('');
+
+      // Render Right-side Room List
+      const panel = document.getElementById('floorRoomsPanel');
+      panel.innerHTML = CONFIG.floors.map(fl => {
+        const rooms = CONFIG.rooms.filter(r => r.floor === fl.id);
+        return `
+          <div>
+            <button data-goto-floor="${fl.id}" class="text-[10px] tracking-[0.2em] uppercase ${fl.id === state.currentFloor ? 'text-amber-300' : 'text-white/55 hover:text-white'} mb-1.5 block transition">
+              ${fl.name} (${rooms.length})
+            </button>
+            <div class="space-y-1">
+              ${rooms.map(r => `
+                <button data-open-room="${r.id}" class="w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-left transition ${state.currentRoom?.id === r.id ? 'bg-white text-black font-medium' : 'bg-white/5 hover:bg-white/12 text-white/85'}">
+                  <span class="flex items-center gap-2 min-w-0">
+                    <span class="text-[10px] font-semibold opacity-70 tabular-nums">${r.number}</span>
+                    <span class="text-xs truncate">${r.name}</span>
+                  </span>
+                  <span class="text-[10px] opacity-60 shrink-0 ml-2">${formatArea(r.areaSqm)}</span>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // Edit mode UI toggles
+      document.getElementById('editBannerBadge').classList.toggle('hidden', !state.isEditMode);
+      document.getElementById('editModeControls').classList.toggle('hidden', !state.isEditMode);
+      document.getElementById('modalEditRoomBtn').classList.toggle('hidden', !state.isEditMode);
+      updateLeadsCount();
+      applyLighting(state.timeOfDay);
+    }
+
+    function renderVillas() {
+      const grid = document.getElementById('villasGrid');
+      const badgeColors = {
+        Available: 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40',
+        Reserved: 'bg-amber-500/20 text-amber-300 border-amber-400/40',
+        Sold: 'bg-white/10 text-white/50 border-white/20'
+      };
+      grid.innerHTML = CONFIG.villas.map(v => `
+        <div class="group glass rounded-3xl overflow-hidden flex flex-col border border-white/10 hover:border-amber-300/50 transition-all duration-300">
+          <div class="relative h-52 fallback-bg overflow-hidden">
+            <img src="${v.image}" alt="${v.unitName}" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" onerror="this.style.opacity='0.2'" />
+            <div class="absolute top-3 left-3 px-3 py-1 rounded-full text-[10px] uppercase tracking-wider border backdrop-blur-md ${badgeColors[v.status] || badgeColors.Available}">
+              ${v.status}
+            </div>
+          </div>
+          <div class="p-5 flex-1 flex flex-col justify-between gap-4">
+            <div>
+              <h3 class="font-serif-luxury text-xl text-white">${v.unitName}</h3>
+              <div class="text-xs text-white/60 mt-1">${v.beds} Beds · ${v.baths} Baths · ${formatArea(v.areaSqm)}</div>
+            </div>
+            <div class="flex items-center justify-between pt-3 border-t border-white/10">
+              <span class="text-sm font-medium text-amber-200">${v.price}</span>
+              ${v.status === 'Available'
+                ? `<button data-select-villa="${v.id}" class="px-4 py-2 rounded-full bg-white text-black text-[10px] font-semibold tracking-wider uppercase hover:bg-amber-200 transition">Explore Villa</button>`
+                : `<span class="text-[10px] uppercase tracking-wider text-white/40">${v.status}</span>`}
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    /* =====================================================================
+     * VIEW SWITCHING & URL HASH SYNC
+     * ===================================================================== */
+    function switchView(view, floor = state.currentFloor, updateHash = true) {
+      state.currentView = view;
+      if (floor) state.currentFloor = floor;
+
+      const panels = {
+        arrival: document.getElementById('view-arrival'),
+        floorplan: document.getElementById('view-floorplan'),
+        villas: document.getElementById('view-villas')
+      };
+      Object.entries(panels).forEach(([key, el]) => {
+        if (key === view) {
+          el.classList.remove('view-hidden');
+          el.classList.add('view-active');
+        } else {
+          el.classList.remove('view-active');
+          el.classList.add('view-hidden');
+        }
+      });
+
+      renderHeader();
+      if (view === 'arrival') renderArrival();
+      if (view === 'floorplan') renderFloorPlan();
+      if (view === 'villas') renderVillas();
+
+      if (updateHash && !state.currentRoom) {
+        const hash = view === 'floorplan' ? `#${state.currentFloor}` : `#${view}`;
+        history.replaceState(null, '', hash);
+      }
+    }
+
+    /* =====================================================================
+     * DAY-TO-NIGHT LIGHTING SLIDER
+     * ===================================================================== */
+    function formatMinutes(totalMin) {
+      const h24 = Math.floor(totalMin / 60);
+      const m = totalMin % 60;
+      const suffix = h24 >= 12 ? 'PM' : 'AM';
+      const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+      return `${h12}:${String(m).padStart(2, '0')} ${suffix}`;
+    }
+
+    function applyLighting(minutes) {
+      state.timeOfDay = Number(minutes);
+      document.getElementById('timeLabel').textContent = formatMinutes(state.timeOfDay);
+
+      // Normalize 7:00 AM (420) -> 0, 8:00 PM (1200) -> 1
+      const t = (state.timeOfDay - 420) / (1200 - 420);
+      const img = document.getElementById('floorplanImg');
+      const warm = document.getElementById('lightingWarmOverlay');
+      const night = document.getElementById('lightingNightOverlay');
+      const glow = document.getElementById('lightingGlowOverlay');
+
+      // Sunset peaks around t=0.75 (~5:00-6:00 PM)
+      const sunsetPeak = Math.max(0, 1 - Math.abs(t - 0.78) * 3.8);
+      const nightFactor = Math.max(0, (t - 0.65) / 0.35);
+      const brightness = 1.08 - (nightFactor * 0.42) - (sunsetPeak * 0.08);
+      const saturate = 0.92 + (sunsetPeak * 0.35) - (nightFactor * 0.12);
+
+      img.style.filter = `brightness(${brightness.toFixed(2)}) saturate(${saturate.toFixed(2)})`;
+      warm.style.opacity = (sunsetPeak * 0.78).toFixed(2);
+      night.style.opacity = (nightFactor * 0.72).toFixed(2);
+      glow.style.opacity = Math.min(0.95, 0.15 + nightFactor * 0.85).toFixed(2);
+    }
+
+    /* =====================================================================
+     * 360 ROOM VIEW MODAL & DRAG PANNING WITH INERTIA
+     * ===================================================================== */
+    function openRoomModal(roomId) {
+      const room = CONFIG.rooms.find(r => r.id === roomId);
+      if (!room) return;
+      state.currentRoom = room;
+      if (state.currentFloor !== room.floor || state.currentView !== 'floorplan') {
+        switchView('floorplan', room.floor, false);
+      }
+
+      const floorLabel = room.floor === 'ground' ? 'GROUND FLOOR' : 'FIRST FLOOR';
+      document.getElementById('modalRoomBreadcrumb').textContent = `${CONFIG.unitName.split(' - ')[0]} · ${floorLabel} · ROOM ${room.number}`;
+      document.getElementById('modalRoomName').textContent = room.name;
+      document.getElementById('modalRoomDesc').textContent = room.description;
+      document.getElementById('modalRoomArea').textContent = formatArea(room.areaSqm);
+
+      const viewport = document.getElementById('panoViewport');
+      viewport.style.backgroundImage = `url('${room.panoramaImage || room.image}')`;
+      pano.posX = 0;
+      pano.velX = 0;
+      updatePanoVisual();
+
+      const modal = document.getElementById('roomModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+
+      const hint = document.getElementById('dragHint');
+      if (!pano.hintDismissed) {
+        hint.style.opacity = '1';
+        setTimeout(() => { hint.style.opacity = '0'; }, 3200);
+      } else {
+        hint.style.opacity = '0';
+      }
+
+      history.replaceState(null, '', `#${room.floor}/${room.number}`);
+      renderFloorPlan();
+    }
+
+    function closeRoomModal() {
+      state.currentRoom = null;
+      stopAutoTour();
+      const modal = document.getElementById('roomModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      history.replaceState(null, '', state.currentView === 'floorplan' ? `#${state.currentFloor}` : `#${state.currentView}`);
+      renderFloorPlan();
+    }
+
+    function navigateRoom(dir) {
+      if (!state.currentRoom) return;
+      const idx = CONFIG.rooms.findIndex(r => r.id === state.currentRoom.id);
+      const nextIdx = (idx + dir + CONFIG.rooms.length) % CONFIG.rooms.length;
+      openRoomModal(CONFIG.rooms[nextIdx].id);
+    }
+
+    function updatePanoVisual() {
+      const viewport = document.getElementById('panoViewport');
+      viewport.style.backgroundPosition = `${pano.posX}px center`;
+      const deg = (((Math.round(-pano.posX * 0.25)) % 360) + 360) % 360;
+      document.getElementById('compassDegrees').textContent = `${deg}°`;
+      document.getElementById('compassNeedle').style.transform = `translateY(-6px) rotate(${deg}deg)`;
+      const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+      const cardinal = dirs[Math.round(deg / 45) % 8];
+      document.getElementById('compassCardinal').textContent = `Heading ${deg}° · ${cardinal}`;
+    }
+
+    function startPanoLoop() {
+      if (pano.rafId) return;
+      function tick() {
+        if (!pano.dragging) {
+          if (state.autoTourActive && !state.autoTourPaused && state.currentRoom) {
+            pano.posX -= 0.7;
+            updatePanoVisual();
+          } else if (Math.abs(pano.velX) > 0.1) {
+            pano.posX += pano.velX;
+            pano.velX *= 0.93;
+            updatePanoVisual();
+          }
+        }
+        pano.rafId = requestAnimationFrame(tick);
+      }
+      pano.rafId = requestAnimationFrame(tick);
+    }
+
+    /* =====================================================================
+     * GUIDED AUTO TOUR
+     * ===================================================================== */
+    const AUTO_TOUR_IDS = ['r01', 'r03', 'r02', 'r04'];
+    function startAutoTour() {
+      state.autoTourActive = true;
+      state.autoTourPaused = false;
+      state.autoTourIndex = 0;
+      document.getElementById('autoTourHud').classList.remove('hidden');
+      document.getElementById('autoTourHud').classList.add('flex');
+      document.getElementById('autoTourPauseBtn').textContent = 'Pause';
+      openRoomModal(AUTO_TOUR_IDS[0]);
+      clearInterval(autoTourTimer);
+      autoTourTimer = setInterval(() => {
+        if (state.autoTourActive && !state.autoTourPaused) {
+          state.autoTourIndex = (state.autoTourIndex + 1) % AUTO_TOUR_IDS.length;
+          openRoomModal(AUTO_TOUR_IDS[state.autoTourIndex]);
+        }
+      }, 6000);
+    }
+
+    function stopAutoTour() {
+      state.autoTourActive = false;
+      state.autoTourPaused = false;
+      clearInterval(autoTourTimer);
+      document.getElementById('autoTourHud').classList.add('hidden');
+      document.getElementById('autoTourHud').classList.remove('flex');
+    }
+
+    /* =====================================================================
+     * BOOK A VIEWING & MORTGAGE ESTIMATOR
+     * ===================================================================== */
+    function openBookingModal() {
+      document.getElementById('bookingFormState').classList.remove('hidden');
+      document.getElementById('bookingSuccessState').classList.add('hidden');
+      document.getElementById('bookingError').classList.add('hidden');
+      const contextStr = state.currentRoom
+        ? `${CONFIG.unitName} · Room ${state.currentRoom.number} (${state.currentRoom.name})`
+        : `${CONFIG.unitName} · ${state.currentView === 'floorplan' ? state.currentFloor.toUpperCase() + ' FLOOR' : 'GENERAL TOUR'}`;
+      document.getElementById('leadRoom').value = contextStr;
+      document.getElementById('bookingContextText').textContent = `${CONFIG.propertyName} · ${CONFIG.location}`;
+      const modal = document.getElementById('bookingModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      calculateMortgage();
+    }
+
+    function closeBookingModal() {
+      const modal = document.getElementById('bookingModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function calculateMortgage() {
+      const price = Math.max(0, Number(document.getElementById('calcPrice').value) || 0);
+      const downPct = Math.min(95, Math.max(0, Number(document.getElementById('calcDown').value) || 0));
+      const years = Math.max(1, Number(document.getElementById('calcYears').value) || 25);
+      const principal = price * (1 - downPct / 100);
+      const monthlyRate = 0.045 / 12;
+      const n = years * 12;
+      const monthly = principal * (monthlyRate * Math.pow(1 + monthlyRate, n)) / (Math.pow(1 + monthlyRate, n) - 1);
+      document.getElementById('estMonthly').textContent = `AED ${Math.round(monthly || 0).toLocaleString()}`;
+    }
+
+    function updateLeadsCount() {
+      const leads = storage.get('palm_villas_leads', []);
+      document.getElementById('leadsCount').textContent = leads.length;
+    }
+
+    function renderLeads() {
+      const leads = storage.get('palm_villas_leads', []);
+      const container = document.getElementById('leadsList');
+      if (!leads.length) {
+        container.innerHTML = `<div class="text-sm text-white/50 text-center py-8">No saved viewing leads yet.</div>`;
+        return;
+      }
+      container.innerHTML = leads.map((l, i) => `
+        <div class="p-4 rounded-2xl bg-white/5 border border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="min-w-0">
+            <div class="text-sm font-semibold text-white">${l.name} · <span class="text-amber-300 font-normal">${l.phone}</span></div>
+            <div class="text-xs text-white/65 truncate">${l.email} · ${l.room}</div>
+            <div class="text-[11px] text-white/50 mt-0.5">${l.date || 'Flexible Date'} ${l.time || ''} ${l.message ? '— ' + l.message : ''}</div>
+          </div>
+          <button data-delete-lead="${i}" class="px-3 py-1.5 rounded-full bg-red-500/20 text-red-200 text-[10px] uppercase tracking-wider hover:bg-red-500/35 shrink-0">Delete</button>
+        </div>
+      `).join('');
+    }
+
+    /* =====================================================================
+     * AGENT EDIT MODE (DRAG HOTSPOTS, CRUD ROOMS, IMPORT/EXPORT JSON)
+     * ===================================================================== */
+    function openRoomEditor(roomId = null) {
+      editingRoomId = roomId;
+      const room = roomId ? CONFIG.rooms.find(r => r.id === roomId) : null;
+      document.getElementById('editorTitle').textContent = room ? `Edit Room ${room.number}` : 'Add New Room';
+      document.getElementById('editRoomNumber').value = room ? room.number : String(CONFIG.rooms.length + 1).padStart(2, '0');
+      document.getElementById('editRoomName').value = room ? room.name : '';
+      document.getElementById('editRoomFloor').value = room ? room.floor : state.currentFloor;
+      document.getElementById('editRoomArea').value = room ? room.areaSqm : 40;
+      document.getElementById('editRoomDesc').value = room ? room.description : '';
+      document.getElementById('editRoomImage').value = room ? room.image : '';
+      document.getElementById('editRoomPano').value = room ? room.panoramaImage : '';
+      document.getElementById('deleteRoomBtn').classList.toggle('hidden', !room);
+      document.getElementById('roomEditorModal').classList.remove('hidden');
+      document.getElementById('roomEditorModal').classList.add('flex');
+    }
+
+    function closeRoomEditor() {
+      document.getElementById('roomEditorModal').classList.add('hidden');
+      document.getElementById('roomEditorModal').classList.remove('flex');
+    }
+
+    /* =====================================================================
+     * EVENT LISTENERS & DELEGATION
+     * ===================================================================== */
+    function setupEvents() {
+      // Top nav & brand
+      document.getElementById('brandHomeBtn').addEventListener('click', () => switchView('arrival'));
+      document.querySelectorAll('.nav-pill').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const target = btn.dataset.nav;
+          if (target === 'ground' || target === 'first') switchView('floorplan', target);
+          else switchView(target);
+        });
+      });
+
+      // Utility buttons
+      document.getElementById('bookViewingTopBtn').addEventListener('click', openBookingModal);
+      document.getElementById('modalBookViewingBtn').addEventListener('click', openBookingModal);
+      document.getElementById('closeBookingBtn').addEventListener('click', closeBookingModal);
+      document.getElementById('autoTourBtn').addEventListener('click', startAutoTour);
+      document.getElementById('autoTourPauseBtn').addEventListener('click', () => {
+        state.autoTourPaused = !state.autoTourPaused;
+        document.getElementById('autoTourPauseBtn').textContent = state.autoTourPaused ? 'Resume' : 'Pause';
+      });
+      document.getElementById('autoTourStopBtn').addEventListener('click', stopAutoTour);
+
+      document.getElementById('unitToggleBtn').addEventListener('click', () => {
+        state.areaUnit = state.areaUnit === 'sqm' ? 'sqft' : 'sqm';
+        renderHeader();
+        if (state.currentView === 'floorplan') renderFloorPlan();
+        if (state.currentView === 'villas') renderVillas();
+        if (state.currentRoom) document.getElementById('modalRoomArea').textContent = formatArea(state.currentRoom.areaSqm);
+      });
+
+      document.getElementById('shareBtn').addEventListener('click', () => {
+        const url = window.location.href;
+        if (navigator.clipboard?.writeText) {
+          navigator.clipboard.writeText(url).then(() => showToast('Share link copied to clipboard!')).catch(() => fallbackCopy(url));
+        } else fallbackCopy(url);
+      });
+
+      document.getElementById('fullscreenBtn').addEventListener('click', () => {
+        if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+        else document.exitFullscreen?.().catch(() => {});
+      });
+
+      document.getElementById('editModeBtn').addEventListener('click', () => {
+        state.isEditMode = !state.isEditMode;
+        document.getElementById('editModeBtn').classList.toggle('border-amber-300', state.isEditMode);
+        document.getElementById('editModeBtn').classList.toggle('text-amber-300', state.isEditMode);
+        showToast(state.isEditMode ? 'Edit Mode enabled: drag hotspots or edit rooms.' : 'Edit Mode disabled.');
+        if (state.currentView === 'floorplan') renderFloorPlan();
+        document.getElementById('modalEditRoomBtn').classList.toggle('hidden', !state.isEditMode);
+      });
+
+      // Floor dropdown collapse
+      document.getElementById('floorDropdownToggle').addEventListener('click', () => {
+        state.floorDropdownOpen = !state.floorDropdownOpen;
+        document.getElementById('floorRoomsPanel').classList.toggle('hidden', !state.floorDropdownOpen);
+        document.getElementById('floorDropdownChevron').style.transform = state.floorDropdownOpen ? 'rotate(0deg)' : 'rotate(-90deg)';
+      });
+
+      // Time slider
+      document.getElementById('timeSlider').addEventListener('input', e => applyLighting(e.target.value));
+
+      // Global click delegation
+      document.body.addEventListener('click', e => {
+        const floorBtn = e.target.closest('[data-goto-floor]');
+        if (floorBtn) {
+          switchView('floorplan', floorBtn.dataset.gotoFloor);
+          return;
+        }
+        const roomBtn = e.target.closest('[data-open-room]');
+        if (roomBtn) {
+          if (state.isEditMode && e.target.closest('.hotspot-btn')) {
+            if (!roomBtn._justDragged) openRoomEditor(roomBtn.dataset.openRoom);
+            return;
+          }
+          openRoomModal(roomBtn.dataset.openRoom);
+          return;
+        }
+        const villaBtn = e.target.closest('[data-select-villa]');
+        if (villaBtn) {
+          const v = CONFIG.villas.find(x => x.id === villaBtn.dataset.selectVilla);
+          if (v) {
+            CONFIG.unitName = v.unitName;
+            CONFIG.price = v.price;
+            CONFIG.exteriorImage = v.image;
+            showToast(`Loaded ${v.unitName}`);
+            switchView('arrival');
+          }
+          return;
+        }
+        const delLeadBtn = e.target.closest('[data-delete-lead]');
+        if (delLeadBtn) {
+          const leads = storage.get('palm_villas_leads', []);
+          leads.splice(Number(delLeadBtn.dataset.deleteLead), 1);
+          storage.set('palm_villas_leads', leads);
+          renderLeads();
+          updateLeadsCount();
+        }
+      });
+
+      // Drag hotspots in Edit Mode
+      const stage = document.getElementById('floorplanStage');
+      let draggedId = null;
+      let dragMoved = false;
+      stage.addEventListener('pointerdown', e => {
+        if (!state.isEditMode) return;
+        const wrap = e.target.closest('.hotspot-wrapper');
+        if (!wrap) return;
+        draggedId = wrap.dataset.hotspotId;
+        dragMoved = false;
+        wrap.setPointerCapture?.(e.pointerId);
+      });
+      stage.addEventListener('pointermove', e => {
+        if (!draggedId || !state.isEditMode) return;
+        const rect = stage.getBoundingClientRect();
+        const x = Math.min(96, Math.max(4, ((e.clientX - rect.left) / rect.width) * 100));
+        const y = Math.min(94, Math.max(6, ((e.clientY - rect.top) / rect.height) * 100));
+        const room = CONFIG.rooms.find(r => r.id === draggedId);
+        if (room) {
+          room.hotspotX = Math.round(x * 10) / 10;
+          room.hotspotY = Math.round(y * 10) / 10;
+          const wrap = stage.querySelector(`[data-hotspot-id="${draggedId}"]`);
+          if (wrap) {
+            wrap.style.left = `${room.hotspotX}%`;
+            wrap.style.top = `${room.hotspotY}%`;
+          }
+          dragMoved = true;
+        }
+      });
+      window.addEventListener('pointerup', () => {
+        if (draggedId && dragMoved) {
+          const btn = stage.querySelector(`[data-hotspot-id="${draggedId}"] .hotspot-btn`);
+          if (btn) { btn._justDragged = true; setTimeout(() => btn._justDragged = false, 150); }
+        }
+        draggedId = null;
+      });
+
+      // 360 Modal controls & dragging
+      document.getElementById('closeRoomModalBtn').addEventListener('click', closeRoomModal);
+      document.getElementById('roomModal').addEventListener('click', e => {
+        if (e.target.id === 'roomModal') closeRoomModal();
+      });
+      document.getElementById('prevRoomBtn').addEventListener('click', () => navigateRoom(-1));
+      document.getElementById('nextRoomBtn').addEventListener('click', () => navigateRoom(1));
+      document.getElementById('modalEditRoomBtn').addEventListener('click', () => {
+        if (state.currentRoom) openRoomEditor(state.currentRoom.id);
+      });
+
+      const panoEl = document.getElementById('panoViewport');
+      panoEl.addEventListener('pointerdown', e => {
+        if (e.target.closest('button') || e.target.closest('a')) return;
+        pano.dragging = true;
+        pano.lastX = e.clientX;
+        pano.velX = 0;
+        pano.hintDismissed = true;
+        document.getElementById('dragHint').style.opacity = '0';
+      });
+      window.addEventListener('pointermove', e => {
+        if (!pano.dragging) return;
+        const dx = e.clientX - pano.lastX;
+        pano.lastX = e.clientX;
+        pano.posX += dx * 1.15;
+        pano.velX = dx * 0.9;
+        updatePanoVisual();
+      });
+      window.addEventListener('pointerup', () => { pano.dragging = false; });
+
+      // Keyboard navigation
+      window.addEventListener('keydown', e => {
+        if (e.key === 'Escape') {
+          if (!document.getElementById('roomEditorModal').classList.contains('hidden')) closeRoomEditor();
+          else if (!document.getElementById('bookingModal').classList.contains('hidden')) closeBookingModal();
+          else if (!document.getElementById('roomModal').classList.contains('hidden')) closeRoomModal();
+        }
+        if (state.currentRoom) {
+          if (e.key === 'ArrowRight') navigateRoom(1);
+          if (e.key === 'ArrowLeft') navigateRoom(-1);
+        }
+      });
+
+      // Mortgage calc inputs
+      ['calcPrice', 'calcDown', 'calcYears'].forEach(id => {
+        document.getElementById(id).addEventListener('input', calculateMortgage);
+      });
+
+      // Booking form submit
+      let lastInquiryText = '';
+      document.getElementById('bookingForm').addEventListener('submit', e => {
+        e.preventDefault();
+        const name = document.getElementById('leadName').value.trim();
+        const phone = document.getElementById('leadPhone').value.trim();
+        const email = document.getElementById('leadEmail').value.trim();
+        const err = document.getElementById('bookingError');
+        if (!name || !phone || !email) {
+          err.textContent = 'Please complete your Name, Mobile Number, and Email Address.';
+          err.classList.remove('hidden');
+          return;
+        }
+        err.classList.add('hidden');
+        const lead = {
+          name, phone, email,
+          room: document.getElementById('leadRoom').value,
+          date: document.getElementById('leadDate').value,
+          time: document.getElementById('leadTime').value,
+          message: document.getElementById('leadMessage').value.trim(),
+          createdAt: new Date().toISOString()
+        };
+        const leads = storage.get('palm_villas_leads', []);
+        leads.unshift(lead);
+        storage.set('palm_villas_leads', leads);
+        updateLeadsCount();
+
+        lastInquiryText = `Hello ${CONFIG.agentName}, I'd like to book a private viewing for ${CONFIG.propertyName} (${lead.room}).\nName: ${lead.name}\nMobile: ${lead.phone}\nEmail: ${lead.email}\nPreferred Date: ${lead.date || 'Flexible'} ${lead.time || ''}\nMessage: ${lead.message || 'Please share availability.'}`;
+        document.getElementById('whatsappSendLink').href = `https://wa.me/${CONFIG.whatsappNumber}?text=${encodeURIComponent(lastInquiryText)}`;
+
+        document.getElementById('bookingFormState').classList.add('hidden');
+        document.getElementById('bookingSuccessState').classList.remove('hidden');
+      });
+
+      document.getElementById('copyInquiryBtn').addEventListener('click', () => {
+        if (navigator.clipboard?.writeText) {
+          navigator.clipboard.writeText(lastInquiryText).then(() => showToast('Inquiry details copied!')).catch(() => fallbackCopy(lastInquiryText));
+        } else fallbackCopy(lastInquiryText);
+      });
+
+      // Agent Editor buttons
+      document.getElementById('addRoomBtn').addEventListener('click', () => openRoomEditor(null));
+      document.getElementById('closeEditorBtn').addEventListener('click', closeRoomEditor);
+      document.getElementById('cancelEditorBtn').addEventListener('click', closeRoomEditor);
+      document.getElementById('saveRoomEditorBtn').addEventListener('click', () => {
+        const data = {
+          number: document.getElementById('editRoomNumber').value.trim() || '00',
+          name: document.getElementById('editRoomName').value.trim() || 'New Room',
+          floor: document.getElementById('editRoomFloor').value,
+          areaSqm: Number(document.getElementById('editRoomArea').value) || 40,
+          description: document.getElementById('editRoomDesc').value.trim(),
+          image: document.getElementById('editRoomImage').value.trim(),
+          panoramaImage: document.getElementById('editRoomPano').value.trim()
+        };
+        if (editingRoomId) {
+          const room = CONFIG.rooms.find(r => r.id === editingRoomId);
+          if (room) Object.assign(room, data);
+          if (state.currentRoom?.id === editingRoomId) openRoomModal(editingRoomId);
+        } else {
+          CONFIG.rooms.push({ id: 'r' + Date.now(), ...data, hotspotX: 50, hotspotY: 50 });
+        }
+        closeRoomEditor();
+        renderFloorPlan();
+        showToast('Room saved to CONFIG.');
+      });
+      document.getElementById('deleteRoomBtn').addEventListener('click', () => {
+        if (!editingRoomId) return;
+        CONFIG.rooms = CONFIG.rooms.filter(r => r.id !== editingRoomId);
+        if (state.currentRoom?.id === editingRoomId) closeRoomModal();
+        closeRoomEditor();
+        renderFloorPlan();
+        showToast('Room removed.');
+      });
+
+      // Export & Import CONFIG JSON
+      document.getElementById('exportConfigBtn').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(CONFIG, null, 2)], { type: 'application/json' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `${CONFIG.propertyName.toLowerCase().replace(/\s+/g, '-')}-config.json`;
+        a.click();
+        showToast('CONFIG JSON exported.');
+      });
+      document.getElementById('importConfigInput').addEventListener('change', e => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(reader.result);
+            if (parsed.propertyName && Array.isArray(parsed.rooms)) {
+              CONFIG = parsed;
+              switchView('arrival');
+              showToast('CONFIG JSON imported successfully!');
+            } else {
+              showToast('Invalid CONFIG JSON structure.');
+            }
+          } catch { showToast('Could not parse JSON file.'); }
+        };
+        reader.readAsText(file);
+      });
+
+      // Leads viewer
+      document.getElementById('openLeadsBtn').addEventListener('click', () => {
+        renderLeads();
+        document.getElementById('leadsModal').classList.remove('hidden');
+        document.getElementById('leadsModal').classList.add('flex');
+      });
+      document.getElementById('closeLeadsBtn').addEventListener('click', () => {
+        document.getElementById('leadsModal').classList.add('hidden');
+        document.getElementById('leadsModal').classList.remove('flex');
+      });
+    }
+
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); showToast('Copied to clipboard!'); } catch {}
+      ta.remove();
+    }
+
+    // Handle deep-link URL hash (e.g. #first/02)
+    function handleInitialHash() {
+      const raw = window.location.hash.replace(/^#/, '');
+      if (!raw) {
+        switchView('arrival', 'ground', false);
+        return;
+      }
+      const [part1, part2] = raw.split('/');
+      if (part1 === 'villas') switchView('villas', 'ground', false);
+      else if (part1 === 'ground' || part1 === 'first') {
+        switchView('floorplan', part1, false);
+        if (part2) {
+          const room = CONFIG.rooms.find(r => r.floor === part1 && r.number === part2);
+          if (room) openRoomModal(room.id);
+        }
+      } else {
+        switchView('arrival', 'ground', false);
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      renderHeader();
+      renderArrival();
+      setupEvents();
+      startPanoLoop();
+      handleInitialHash();
+    });
+  </script>
+</body>
+</html>
